@@ -2451,6 +2451,7 @@ function Duties.Init(c)
     -- (AttemptsUpTo: up to this rank a hunt asks for hunting ATTEMPTS - pounces at prey, caught or not - fairer on an
     -- apprentice with a 20% chance; above it, prey caught. Empty / None = always prey)
     cfg.huntAttemptsUpTo = h.AttemptsUpTo or "Apprentice"
+    cfg.huntPreyKinds = (h.PreyKinds or "") ~= "" and h.PreyKinds or "Mice, Squirrel, Rabbit, Bird"
     local gs = ini["Gather"] or {}
     cfg.gatherCount = math.max(1, tonumber(gs.Count or "") or cfg.gatherCount)
     cfg.gatherReach = tonumber(gs.Reach or "") or cfg.gatherReach
@@ -2722,9 +2723,20 @@ function Duties.Init(c)
     -- A CATCH = THE GAME'S OWN: its landing on prey (WaCa Core's hook, HuntLanded - below). It counted
     -- WaCa Hunting's HuntCaught - only raised with Hunting by chance on, and only for the kinds it rolls: with it off no
     -- catch ever counted (operator 2026-11-27, stuck on the first day's hunt). Prey only
-    -- (WrcPouncePrey: mice, squirrels, rabbits, birds) - rats are roaming enemies, fought, not caught. The hook is
+    -- ([Hunt] PreyKinds: mice, squirrels, rabbits, birds) - rats are fought, not caught. The hook is
     -- installed here too (from the first live prey component, once the world is up; a second install just reports).
-    local pouncePrey = StaticFindObject("/Script/Wrc.WrcPouncePrey")
+    -- WHAT IS PREY: by the game's creature kind ([Hunt] PreyKinds - ESwtQuestCharacterType names, each covering its Weak*
+    -- variant), not a class: a field mouse or bird is a roaming creature (WrcRoamingEnemy) like a rat (operator log
+    -- 2026-11-27) - a class check took no mouse at all
+    local preyTypes = {}
+    pcall(function()
+        local want = {}
+        for k in tostring(cfg.huntPreyKinds or "Mice, Squirrel, Rabbit, Bird"):gmatch("[^,%s]+") do want[k] = true end
+        StaticFindObject("/Script/SwtQuest.ESwtQuestCharacterType"):ForEachName(function(n, v)
+            local name = n:ToString():gsub("^.*::", ""):gsub("^Weak", "")
+            if want[name] then preyTypes[v] = true end
+        end)
+    end)
     local huntHooked = false
     local function hookHunt()
         if huntHooked or not WaCaNative_HookHunt then return end
@@ -2746,7 +2758,7 @@ function Duties.Init(c)
         local yes
         pcall(function()
             local prey = StaticFindObject((tostring(preyName):gsub("^%S+ ", "")))
-            if WaCa.Live(prey) and pouncePrey and pouncePrey:IsValid() then yes = prey:IsA(pouncePrey) end
+            if WaCa.Live(prey) then yes = preyTypes[prey.CharacterType] == true end
         end)
         if yes ~= nil then preyKind[tostring(preyName)] = yes end
         return preyKind[tostring(preyName)]
