@@ -1051,7 +1051,8 @@ local function publishStatus()
         s.where, s.activity = "The camp's entrance", "Keep watch through the night:"
         s.goal, s.done = "Take your guard post", t.done
     elseif t and t.kind == "Hunt" then
-        s.where, s.activity, s.goal, s.got, s.need = "The hunting grounds", "Hunt for the clan:", "Prey", t.got, t.need
+        s.where, s.activity, s.goal, s.got, s.need = "The hunting grounds", "Hunt for the clan:",
+            t.attempts and "Hunting attempts" or "Prey", t.got, t.need
         s.done = t.got >= t.need
     elseif t and t.custom and t.points then
         local nextPt
@@ -1425,6 +1426,11 @@ local function setUp(kind)
     if kind == "Hunt" then
         t.need = math.max(1, (plan and plan.hunt) or (pileValue() < cfg.pileLow and cfg.huntMax or math.random(cfg.huntMin, cfg.huntMax)))
         t.got = 0
+        do
+            local r, rank = ranks()
+            local upTo = r[cfg.huntAttemptsUpTo or ""]
+            t.attempts = (rank and upTo and rank <= upTo) and true or false
+        end
         if cfg.huntingGround then t.ground = huntingGround() end
         -- (a hunting patrol: clanmates hunt with you, and its story cats fight beside you - [Duties] HuntCompanions)
         if (cfg.huntCompanions or 0) > 0 then t.companions = companionsJoin(cfg.huntCompanions, "hunt") end
@@ -1586,7 +1592,8 @@ local function assign()
             t.meetSpot and "interactable" or "NO interactable spawned")
         append(steps, { { kind = "Card", value = "Give out the clan's tasks at the meeting place." } })
     else
-        append(steps, cfg.assignScenes[t.kind] or { { kind = "Card", value = "{DEPUTY}: {TASK}." } })
+        append(steps, (t.kind == "Hunt" and t.attempts and cfg.assignScenes.HuntAttempts) or cfg.assignScenes[t.kind]
+            or { { kind = "Card", value = "{DEPUTY}: {TASK}." } })
     end
     table.insert(steps, hook("ClanAssign"))
     Events.Run(steps, function()
@@ -2419,6 +2426,11 @@ function Duties.Init(c)
         local steps = Events.Lines(ini["Assign." .. kind], "Step")
         if #steps > 0 then cfg.assignScenes[kind] = steps end
     end
+    -- (a hunt counted in attempts - [Hunt] AttemptsUpTo - has its own words: [Assign.HuntAttempts])
+    do
+        local steps = Events.Lines(ini["Assign.HuntAttempts"], "Step")
+        if #steps > 0 then cfg.assignScenes.HuntAttempts = steps end
+    end
     for kind in pairs(KINDS) do
         local tsec = ini["Task." .. kind]
         if tsec and (tsec.TurnIn or "") ~= "" then cfg.turnIn[kind] = tsec.TurnIn end
@@ -2436,6 +2448,9 @@ function Duties.Init(c)
     cfg.pilePerPrey = tonumber(h.PilePerPrey or "") or cfg.pilePerPrey
     cfg.huntingGround = (h.HuntingGround or "1") ~= "0"
     cfg.huntCompanions = math.max(0, math.floor(tonumber(h.Companions or "") or 0))
+    -- (AttemptsUpTo: up to this rank a hunt asks for hunting ATTEMPTS - pounces at prey, caught or not - fairer on an
+    -- apprentice with a 20% chance; above it, prey caught. Empty / None = always prey)
+    cfg.huntAttemptsUpTo = h.AttemptsUpTo or "Apprentice"
     local gs = ini["Gather"] or {}
     cfg.gatherCount = math.max(1, tonumber(gs.Count or "") or cfg.gatherCount)
     cfg.gatherReach = tonumber(gs.Reach or "") or cfg.gatherReach
@@ -2736,7 +2751,20 @@ function Duties.Init(c)
         if yes ~= nil then preyKind[tostring(preyName)] = yes end
         return preyKind[tostring(preyName)]
     end
-    WaCa.On("HuntPounce", function(_, preyName) askPrey(preyName) end)
+    local function counted(t, what, preyName)
+        t.got = t.got + 1
+        local pile = (not t.attempts or what == "catch") and pileComponent()
+        local now = pile and cfg.pilePerPrey > 0 and WaCaNative_AddResource and WaCaNative_AddResource(pile:GetAddress(), cfg.pilePerPrey)
+        log("duties: %s on %s (%d of %d)%s", what == "catch" and "prey caught" or "a hunting attempt", tostring(preyName),
+            t.got, t.need, now and string.format(" - fresh-kill pile %.0f", now) or "")
+        if t.got == t.need then taskDone(t) end
+    end
+    WaCa.On("HuntPounce", function(_, preyName, started)
+        local isPrey = askPrey(preyName)
+        local t = today and today.task
+        -- (an attempt = the leap at prey begins; "0" = the pounce called off)
+        if started == "1" and isPrey and t and t.kind == "Hunt" and t.attempts and t.got < t.need then counted(t, "attempt", preyName) end
+    end)
     WaCa.On("HuntSequenceEnd", function(_, preyName)
         local t = today and today.task
         local isPrey = askPrey(preyName)
@@ -2746,11 +2774,12 @@ function Duties.Init(c)
             log("duties: a hunted sequence on %s - not prey, not counted", tostring(preyName))
             return
         end
-        t.got = t.got + 1
+        if not t.attempts then return counted(t, "catch", preyName) end
+        -- (counting attempts: the pounce already counted - a catch still feeds the pile)
         local pile = pileComponent()
         local now = pile and cfg.pilePerPrey > 0 and WaCaNative_AddResource and WaCaNative_AddResource(pile:GetAddress(), cfg.pilePerPrey)
-        log("duties: prey caught (%d of %d)%s", t.got, t.need, now and string.format(" - fresh-kill pile %.0f", now) or "")
-        if t.got == t.need then taskDone(t) end
+        log("duties: prey caught on %s (attempts %d of %d)%s", tostring(preyName), t.got, t.need,
+            now and string.format(" - fresh-kill pile %.0f", now) or "")
     end)
     -- standing + the one-time clan events live with the save (written when the game saves)
     WaCa.On("GameSaved", function()
