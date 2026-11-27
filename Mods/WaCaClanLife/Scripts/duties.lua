@@ -2719,9 +2719,9 @@ function Duties.Init(c)
         if steps % cfg.stepEvery == 0 then where() end
         pcall(reachCheck, pc().Pawn)
     end)
-    -- A CATCH = THE GAME'S OWN: its hunted sequence finished on a prey (WaCa Core's hook, HuntSequenceEnd). It counted
+    -- A CATCH = THE GAME'S OWN: its landing on prey (WaCa Core's hook, HuntLanded - below). It counted
     -- WaCa Hunting's HuntCaught - only raised with Hunting by chance on, and only for the kinds it rolls: with it off no
-    -- catch ever counted (operator 2026-11-27, stuck on the first day's hunt). A miss runs no sequence. Prey only
+    -- catch ever counted (operator 2026-11-27, stuck on the first day's hunt). Prey only
     -- (WrcPouncePrey: mice, squirrels, rabbits, birds) - rats are roaming enemies, fought, not caught. The hook is
     -- installed here too (from the first live prey component, once the world is up; a second install just reports).
     local pouncePrey = StaticFindObject("/Script/Wrc.WrcPouncePrey")
@@ -2770,27 +2770,25 @@ function Duties.Init(c)
         -- (a catch feeds the fresh-kill pile in either mode - counted() does that)
         counted(t, "catch", "a fish (" .. pathOf(actor) .. ")")
     end)
-    WaCa.On("HuntPounce", function(_, preyName, started)
-        local isPrey = askPrey(preyName)
-        local t = today and today.task
-        -- (an attempt = the leap at prey begins; "0" = the pounce called off)
-        if started == "1" and isPrey and t and t.kind == "Hunt" and t.attempts and t.got < t.need then counted(t, "attempt", preyName) end
-    end)
-    WaCa.On("HuntSequenceEnd", function(_, preyName)
-        local t = today and today.task
+    WaCa.On("HuntPounce", function(_, preyName) askPrey(preyName) end)
+    -- EVERY LANDING (WaCa Core 1.2.0's HuntLanded: prey, cat, "1" caught / "0" not): the attempt AND the catch in one -
+    -- the hunted sequence's end follows a miss too, and a pounce that never landed (operator log 2026-11-27: a missed
+    -- bird's sequence ended like a catch's). Your own cat's landings on prey only.
+    WaCa.On("HuntLanded", function(_, preyName, catName, caught)
         local isPrey = askPrey(preyName)
         preyKind[tostring(preyName)] = nil
-        if not (t and t.kind == "Hunt") then return end
+        local t = today and today.task
+        if not (t and t.kind == "Hunt" and t.got < t.need) then return end
+        local mine = false
+        pcall(function() mine = tostring(catName):gsub("^%S+ ", "") == pathOf(pc().Pawn) end)
+        if not mine then return end
         if not isPrey then
-            log("duties: a hunted sequence on %s - not prey, not counted", tostring(preyName))
+            log("duties: a landing on %s - not prey, not counted", tostring(preyName))
             return
         end
-        if not t.attempts then return counted(t, "catch", preyName) end
-        -- (counting attempts: the pounce already counted - a catch still feeds the pile)
-        local pile = pileComponent()
-        local now = pile and cfg.pilePerPrey > 0 and WaCaNative_AddResource and WaCaNative_AddResource(pile:GetAddress(), cfg.pilePerPrey)
-        log("duties: prey caught on %s (attempts %d of %d)%s", tostring(preyName), t.got, t.need,
-            now and string.format(" - fresh-kill pile %.0f", now) or "")
+        if caught == "1" then counted(t, "catch", preyName)
+        elseif t.attempts then counted(t, "attempt", preyName)
+        else log("duties: missed %s - not counted (this hunt asks for prey caught)", tostring(preyName)) end
     end)
     -- standing + the one-time clan events live with the save (written when the game saves)
     WaCa.On("GameSaved", function()

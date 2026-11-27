@@ -12,7 +12,7 @@ if not (hasCore and WaCaNative_Command) then
     log("WaCa Core is not installed (or off) - this mod needs it: nothing applied")
     return
 end
-if not WaCa.Needs("1.1.0", "WaCaClanLife") then return end
+if not WaCa.Needs("1.2.0", "WaCaClanLife") then return end
 
 -- ONE SWITCH (config/clanlife.ini): [ClanLife] On = 1 turns on every part in its Parts list, whatever that part's own
 -- file says; parts not listed (or On = 0 here) follow their own file's On. So a player turns the clan's life on in one
