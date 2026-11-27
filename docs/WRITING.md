@@ -81,6 +81,7 @@ A scene is `Step1`, `Step2` ... in order, as many as you need. Each is `Kind: wh
 | `Card: <text>` | a line of text in the middle of the screen (`{DAY}` = the day) |
 | `Cutscene: <Name>` | plays a cutscene (section 6); the scene waits for it |
 | `Lead: <place> @ <who>` | a cat walks your cat somewhere - it comes to you, waits if you fall behind; places: any place a step takes - a pack's `places.ini` name (`ReedBank`), `x y z`, `Den:<the game's den name>` (`Den:Apprentice's den`), `Zone:<code>`, `Pile`, a cat's name or role |
+| `Tour: <n> @ <who>` | a territory tour: `<who>` leads your cat through `<n>` of your clan's named places (the game's own zones - Echo-Woods, The Sky Oak ...; the camp left out), nearest first, a line at each naming it. `Tour: 5 @ S:mentor`. The story pack WaCa First Day uses it for a new apprentice's first day |
 | `Dialogue: <id> @ <who>` | one of the game's own conversations (ids in `events-dialogues.txt`) |
 | `Duty: <name>` | gives your cat that duty now - a clan duty (`Hunt`, `Patrol` ...) or your pack's own `[Duty.<Name>]` (`Duty: HerbRound`) |
 | `Say: <line> @ <who>` | that cat says the line over its own head (its nameplate); the scene goes on when it's been read |
@@ -284,6 +285,10 @@ Name = Warrior      ; the creator asks for the cat's whole warrior name (with Wa
 Party = TheRegretfulWarrior     ; story cats (their roles) who fight beside this cat - kept for it every session
 Step1 = Card: Your first day as a warrior.
 ```
+
+The start's steps play before the clan's day: the deputy's first task waits until they're over - so a start can
+be a first day of its own, e.g. the mentor's territory tour (`Step1 = Tour: 5 @ S:mentor`, the story pack WaCa First
+Day).
 
 It applies once, and only to a NEW cat (level 1, no rank quest done): a cat someone is already playing never
 changes when they install your pack. A patrol's own companions fight beside the cat while the patrol lasts, then the

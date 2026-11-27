@@ -1987,6 +1987,7 @@ end
 
 -- the session's first day, once your cat is free (no menu, conversation or cutscene up)
 waitingToStart = false
+local startHeld = false
 startWhenFree = function()
     if today or not ready then
         waitingToStart = false
@@ -1995,6 +1996,19 @@ startWhenFree = function()
     if WaCa.InMenu() then
         if not waitingToStart then log("duties: the day starts once the conversation / cutscene is over") end
         waitingToStart = true
+        return
+    end
+    -- (a story pack's start for a new cat - e.g. a first day's territory tour - plays first: its steps aren't a menu)
+    local okS, Start = pcall(require, "start")
+    if okS and Start.Holds and Start.Holds() then
+        if not startHeld then
+            startHeld = true
+            log("duties: the day starts once the story pack's start is over")
+            Start.WhenSettled(function()
+                startHeld = false
+                ExecuteInGameThreadWithDelay(1000, startWhenFree)
+            end)
+        end
         return
     end
     waitingToStart = false
@@ -2279,6 +2293,24 @@ function Duties.Camp()
         mid = { X = (h.x0 + h.x1) / 2, Y = (h.y0 + h.y1) / 2, Z = (camp.boxes[1] and playerPos() and playerPos().Z) or 0 }
     end
     return { middle = mid, inside = camp.inside, code = camp.code }
+end
+-- YOUR CLAN'S TERRITORY, from the game's own zone triggers: every zone whose code shares the camp zone's letter
+-- ("R-05" = RiverClan Camp -> R-01 .. R-10), the camp itself left out. { code, name (the game's text: "Echo-Woods"),
+-- place { X, Y, Z } } each; empty while the camp isn't known yet. (A first day's territory tour: the Tour step.)
+function Duties.TerritoryZones()
+    local out = {}
+    local letter = camp.code and camp.code:match("^(%a+)%-")
+    if not letter then return out end
+    local seen = {}
+    for _, z in ipairs(zoneBoxes()) do
+        if z.code ~= camp.code and z.code:match("^(%a+)%-") == letter and not seen[z.code] then
+            seen[z.code] = true
+            local place = Duties.ZonePlace(z.code)
+            local text = WaCa.GetText and WaCa.GetText(z.name) or ""
+            if place then out[#out + 1] = { code = z.code, name = text ~= "" and text or z.code, place = place } end
+        end
+    end
+    return out
 end
 function Duties.BorderPoints(n, from)
     local pts = {}

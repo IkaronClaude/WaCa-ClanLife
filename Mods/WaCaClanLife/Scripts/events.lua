@@ -2170,6 +2170,44 @@ local function runStep(s, ctx, nextStep, stop, jump)
             end
         end
         nextHook()
+    elseif k == "Tour" then
+        -- A TERRITORY TOUR (operator 2026-11-27: "1st day should be exploring the territory together"): <who> leads your
+        -- cat through <n> of your clan's named places, nearest first from where you stand (the game's own zones - its
+        -- names, "Echo-Woods", "The Sky Oak"), a line at each. Tour: 4 @ S:mentor
+        local okD, Duties = pcall(require, "duties")
+        local zones = okD and Duties.TerritoryZones and Duties.TerritoryZones() or {}
+        local cat = Events.Who(s.who or "S:mentor")
+        if #zones == 0 or not (cat and cat:IsValid()) then
+            log("events: Tour - %s; going on", #zones == 0 and "no territory known (the camp not found yet)"
+                or "no cat to lead (" .. tostring(s.who or "S:mentor") .. ")")
+            return nextStep()
+        end
+        local name = (WaCa.CatName and WaCa.CatName(cat)) or "Your mentor"
+        local n = math.max(1, math.min(#zones, tonumber(s.value) or 4))
+        local at
+        pcall(function() at = pc().Pawn:K2_GetActorLocation() end)
+        at = at or zones[1].place
+        local route, left = {}, {}
+        for _, z in ipairs(zones) do left[#left + 1] = z end
+        while #route < n and #left > 0 do
+            local bi, bd
+            for i, z in ipairs(left) do
+                local d = (z.place.X - at.X) ^ 2 + (z.place.Y - at.Y) ^ 2
+                if not bd or d < bd then bi, bd = i, d end
+            end
+            local z = table.remove(left, bi)
+            route[#route + 1] = z
+            at = z.place
+        end
+        local names = {}
+        local sub = {}
+        for _, z in ipairs(route) do
+            names[#names + 1] = z.name
+            sub[#sub + 1] = { kind = "Lead", value = string.format("%.0f %.0f %.0f", z.place.X, z.place.Y, z.place.Z), who = s.who or "S:mentor" }
+            sub[#sub + 1] = { kind = "Card", value = string.format("%s: This is %s.", name, z.name) }
+        end
+        log("events: Tour - %s shows your cat %d of the clan's %d places: %s", name, #route, #zones, table.concat(names, ", "))
+        Events.Run(sub, nextStep, ctx)
     elseif k == "Lead" then
         -- (a cat leads your cat there - waits when you fall behind; the scene goes on when it's there: tickets.md P1
         -- "walk quests". Lead: Den:Apprentice's den @ S:mentor)

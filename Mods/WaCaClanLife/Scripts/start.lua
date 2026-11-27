@@ -15,6 +15,23 @@ local Start = {}
 local WaCa, log, Days, Events
 local cfg = nil            -- the [Start] section, or nil
 local doneFor = nil        -- the save slot the start was looked at for (once per session per cat)
+local running = false      -- the start's steps are playing (the clan's day waits for them)
+local onSettled = {}       -- called once the start is settled for this cat (played, or not for this cat)
+
+local function settled()
+    local fns = onSettled
+    onSettled = {}
+    for _, fn in ipairs(fns) do pcall(fn) end
+end
+
+-- true while the clan's day should wait for a pack's start: one is due for this cat but not looked at yet, or its steps
+-- are playing (a first day's territory tour - the deputy's first task came in the middle of it otherwise)
+function Start.Holds()
+    if not cfg then return false end
+    local slot = WaCa.CurrentSlot()
+    return running or (slot ~= nil and doneFor ~= slot)
+end
+function Start.WhenSettled(fn) onSettled[#onSettled + 1] = fn end
 
 local function sidecar() return WaCa.SlotFile("WaCaStart") end
 
@@ -76,8 +93,17 @@ local function apply(why)
         log("start: Day %s not applied - story days are off (clanlife.ini [Days] On)", tostring(cfg.Day))
     end
     if tonumber(cfg.Level or "") then levelTo(math.floor(tonumber(cfg.Level)), 100) end
-    if #steps > 0 then Events.Run(steps) end
     applyParty(cfg.Party, "the story pack's start")
+    if #steps > 0 then
+        running = true
+        Events.Run(steps, function()
+            running = false
+            log("start: the start's steps are over - the clan's day can begin")
+            settled()
+        end)
+    else
+        settled()
+    end
     local path = sidecar()
     if path then
         WaCa.WriteIni(path, { Start = { Applied = "1", Day = cfg.Day or "", Level = cfg.Level or "", Party = cfg.Party or "",
@@ -98,6 +124,7 @@ local function check()
         doneFor = slot
         -- (the start's party is this cat's for good: set again each session)
         applyParty(s.Party, "this cat's story pack start")
+        settled()
         return
     end
     local level = levelInfo()
@@ -117,6 +144,7 @@ local function check()
             WaCa.WriteIni(path, { Start = { Applied = "0", Skipped = "an existing cat", __order = { "Applied", "Skipped" } },
                 __order = { "Start" } }, "; WaCa Clan Life - this cat existed before the story pack start (start.ini) - left as it was")
         end
+        settled()
         return
     end
     apply("level 1, rank " .. tostring(rank))

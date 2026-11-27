@@ -113,6 +113,8 @@ the licence and credit, and say what you changed. Story mods built on it: list i
 - UE4SS (RE-UE4SS team), CaptainJackalope (UE4SS for Warrior Cats on Nexus).
 
 ## Changelog
+- 0.9.1 - the Tour: step (a cat leads your cat through your clan's named places); the clan's day waits while a story
+  pack's start plays (a first day's tour - the story pack WaCa First Day).
 - 0.9.0 - needs WaCa Core 1.1.0. Duties are done, not just reached: bedding, water and herbs with the game's own
   Interact prompt and your cat's poses; flavour lines as speech over the cat; an apprentice reports to its mentor
   (found from the game's own story); a map mark for who you report to; the Clan tab in the pause menu. Patrols really

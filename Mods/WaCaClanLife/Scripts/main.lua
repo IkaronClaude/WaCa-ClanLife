@@ -2,7 +2,7 @@
 -- the deputy's task, its turn-in, the clan's events - sharing tongues, meetings - and the night's sleep or watch),
 -- Gatherings, the clan's own patrols, cats saying new things by day and story, exhaustion from effort, and a scene
 -- system any mod can write story into (content/*.ini files - see the README). Needs WaCa Core.
-local VERSION = "0.9.0"
+local VERSION = "0.9.1"
 local hasCore, WaCa = pcall(require, "WaCa")    -- (no WaCa Core: its library is missing too)
 
 local modDir = debug.getinfo(1, "S").source:match("^@(.+)[/\\]Scripts[/\\]main%.lua$") or "."
