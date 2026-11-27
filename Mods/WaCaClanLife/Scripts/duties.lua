@@ -2759,6 +2759,17 @@ function Duties.Init(c)
             t.got, t.need, now and string.format(" - fresh-kill pile %.0f", now) or "")
         if t.got == t.need then taskDone(t) end
     end
+    -- A FISH = PREY TOO (operator 2026-11-27: fish didn't count for the hunt): the game's own catch at a fishing spot is
+    -- its claw interaction (OnInteracted on BP_Interactable_Claw_FishingSpot_C - WaCa Hunting's fishing only opens it
+    -- when the fish bite). Counted as a catch - and so as an attempt, too, on an apprentice's hunt.
+    WaCa.On("WaCaInteracted", function(actor)
+        local t = today and today.task
+        if not (t and t.kind == "Hunt" and t.got < t.need and WaCa.Live(actor)) then return end
+        local ok, cls = pcall(function() return actor:GetClass():GetFName():ToString() end)
+        if not (ok and cls == "BP_Interactable_Claw_FishingSpot_C") then return end
+        -- (a catch feeds the fresh-kill pile in either mode - counted() does that)
+        counted(t, "catch", "a fish (" .. pathOf(actor) .. ")")
+    end)
     WaCa.On("HuntPounce", function(_, preyName, started)
         local isPrey = askPrey(preyName)
         local t = today and today.task

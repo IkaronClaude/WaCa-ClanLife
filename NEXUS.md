@@ -117,7 +117,7 @@ the licence and credit, and say what you changed. Story mods built on it: list i
   pack's start plays (a first day's tour - the story pack WaCa First Day).
   The hunt duty counts the game's own catches (any prey) - it counted only WaCa Hunting's chance rolls, so with that
   off no catch ever counted. An apprentice's hunt asks for hunting ATTEMPTS (every pounce at prey) - [Hunt] AttemptsUpTo;
-  warriors and up bring back prey.
+  warriors and up bring back prey. A fish from a fishing spot counts as prey.
 - 0.9.0 - needs WaCa Core 1.1.0. Duties are done, not just reached: bedding, water and herbs with the game's own
   Interact prompt and your cat's poses; flavour lines as speech over the cat; an apprentice reports to its mentor
   (found from the game's own story); a map mark for who you report to; the Clan tab in the pause menu. Patrols really
