@@ -2704,9 +2704,48 @@ function Duties.Init(c)
         if steps % cfg.stepEvery == 0 then where() end
         pcall(reachCheck, pc().Pawn)
     end)
-    WaCa.On("HuntCaught", function()
+    -- A CATCH = THE GAME'S OWN: its hunted sequence finished on a prey (WaCa Core's hook, HuntSequenceEnd). It counted
+    -- WaCa Hunting's HuntCaught - only raised with Hunting by chance on, and only for the kinds it rolls: with it off no
+    -- catch ever counted (operator 2026-11-27, stuck on the first day's hunt). A miss runs no sequence. Prey only
+    -- (WrcPouncePrey: mice, squirrels, rabbits, birds) - rats are roaming enemies, fought, not caught. The hook is
+    -- installed here too (from the first live prey component, once the world is up; a second install just reports).
+    local pouncePrey = StaticFindObject("/Script/Wrc.WrcPouncePrey")
+    local huntHooked = false
+    local function hookHunt()
+        if huntHooked or not WaCaNative_HookHunt then return end
+        for _, comp in ipairs(FindAllOf("SwtAdventurePreyComponent") or {}) do
+            if comp:IsValid() then
+                huntHooked = true
+                log("duties: the game's catches are counted (hunt hook: %s)", tostring(WaCaNative_HookHunt(comp:GetAddress())))
+                return
+            end
+        end
+    end
+    WaCa.On("ScreenShown", function(screen)
+        if not huntHooked and screen:GetClass():GetFName():ToString():find("^WBP_GuiHudGame") then hookHunt() end
+    end)
+    hookHunt()
+    -- (is it prey? asked of the live actor - at the pounce, when it surely is alive, and again at the sequence's end)
+    local preyKind = {}
+    local function askPrey(preyName)
+        local yes
+        pcall(function()
+            local prey = StaticFindObject((tostring(preyName):gsub("^%S+ ", "")))
+            if WaCa.Live(prey) and pouncePrey and pouncePrey:IsValid() then yes = prey:IsA(pouncePrey) end
+        end)
+        if yes ~= nil then preyKind[tostring(preyName)] = yes end
+        return preyKind[tostring(preyName)]
+    end
+    WaCa.On("HuntPounce", function(_, preyName) askPrey(preyName) end)
+    WaCa.On("HuntSequenceEnd", function(_, preyName)
         local t = today and today.task
+        local isPrey = askPrey(preyName)
+        preyKind[tostring(preyName)] = nil
         if not (t and t.kind == "Hunt") then return end
+        if not isPrey then
+            log("duties: a hunted sequence on %s - not prey, not counted", tostring(preyName))
+            return
+        end
         t.got = t.got + 1
         local pile = pileComponent()
         local now = pile and cfg.pilePerPrey > 0 and WaCaNative_AddResource and WaCaNative_AddResource(pile:GetAddress(), cfg.pilePerPrey)
